@@ -8,6 +8,22 @@ sys.dont_write_bytecode = True
 _cache: dict = {}
 _CACHE_TTL = 300  # 5 minutes
 
+def _img(image_id: str, size: str) -> str:
+    return f"https://images.igdb.com/igdb/image/upload/{size}/{image_id}.jpg" if image_id else ""
+
+
+def _media(g: dict) -> dict:
+    # jpg on purpose: the old png covers were several times bigger and made the grid stutter
+    art = (g.get('artworks') or g.get('screenshots') or [{}])[0].get('image_id')
+    year = g.get('first_release_date')
+    return {
+        'cover_url': _img((g.get('cover') or {}).get('image_id'), 't_cover_big_2x') or None,
+        'art_url':   _img(art, 't_screenshot_big'),
+        'genre':     ', '.join(x['name'] for x in (g.get('genres') or [])[:2] if 'name' in x),
+        'year':      time.gmtime(year).tm_year if year else None,
+    }
+
+
 class IGDBClient:
 
     def __init__(self):
@@ -71,13 +87,15 @@ class IGDBClient:
         if cache_key in _cache and now - _cache[cache_key]['ts'] < _CACHE_TTL:
             return _cache[cache_key]['data']
 
+        query = query.replace('"', '').replace(chr(92), '')  # strip quotes and backslashes: keeps the IGDB query body well-formed
         EXCLUDED = {1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14}
 
        
-        body1 = f'search "{query}"; fields id, name, total_rating_count, category; limit 50;'
+        fields = 'id, name, total_rating_count, category, first_release_date, cover.image_id, genres.name, artworks.image_id, screenshots.image_id'
+        body1 = f'search "{query}"; fields {fields}; limit 50;'
 
       
-        body2 = f'fields id, name, total_rating_count, category; where name ~ *"{query}"* & total_rating_count != null; sort total_rating_count desc; limit 20;'
+        body2 = f'fields {fields}; where name ~ *"{query}"* & total_rating_count != null; sort total_rating_count desc; limit 20;'
 
         results1 = self._post(endpoint="games", body=body1)
 
@@ -131,19 +149,9 @@ class IGDBClient:
 
         top = ranked[:limit]
 
-        if top:
-            ids_str = ','.join(str(g['id']) for g in top)
-            cover_body = f'fields game, url; where game = ({ids_str}); limit {limit};'
-            try:
-                covers = self._post(endpoint="covers", body=cover_body)
-                cover_map = {
-                    c['game']: "https:" + c['url'].replace('t_thumb', 't_cover_big').replace('.jpg', '.png')
-                    for c in covers if 'url' in c and 'game' in c
-                }
-            except Exception:
-                cover_map = {}
-            for g in top:
-                g['cover_url'] = cover_map.get(g['id'])
+        # cover, genre and art come back in the same query: no second round trip
+        for g in top:
+            g.update(_media(g))
 
         _cache[cache_key] = {'data': top, 'ts': now}
         return top
@@ -162,7 +170,7 @@ class IGDBClient:
         response = self._post(endpoint="games", body=body)
         return response[0]['name']
 
-    def _get_game_cover(self, game_id: int, size='t_1080p') -> str:
+    def _get_game_cover(self, game_id: int, size='t_cover_big_2x') -> str:
         body = f'fields cover; where id = {game_id};'
         game = self._post(endpoint="games", body=body)
 
@@ -177,7 +185,6 @@ class IGDBClient:
         return (
             "https:" + cover[0]["url"]
             .replace("t_thumb", size)
-            .replace(".jpg", ".png")
         )
 
     def _get_game_price(self, game_id):
@@ -280,6 +287,22 @@ class IGDBClient:
             'platforms':    platforms,
             'steam_price':  steam_price,
         }
+
+    def _get_meta(self, game_ids: list) -> dict:
+        """Time to beat (main story, hours) and wide art for many games in two calls."""
+        if not game_ids:
+            return {}
+        ids = ','.join(str(i) for i in game_ids)
+        out = {i: {'hours': None, 'art_url': ''} for i in game_ids}
+        games = self._post("games", f'fields id, artworks.image_id, screenshots.image_id; where id = ({ids}); limit 500;')
+        for g in games:
+            out.setdefault(g['id'], {})['art_url'] = _media(g)['art_url']
+        ttb = self._post("game_time_to_beats", f'fields game_id, normally, hastily; where game_id = ({ids}); limit 500;')
+        for t in ttb:
+            secs = t.get('normally') or t.get('hastily')
+            if secs and t.get('game_id') in out:
+                out[t['game_id']]['hours'] = round(secs / 3600, 1)
+        return out
 
     def _get_game_genres(self, game_id: int) -> list:
         body = f'fields name, genres; where id = {game_id};'
