@@ -1,86 +1,39 @@
-const getApiUrl = () => 'http://127.0.0.1:8000';
+const API = 'http://127.0.0.1:8000';
+const USER = 1;
 
-const fetchWithTimeout = async (url, options = {}, timeout = 8000) => {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeout);
+const call = async (path, { method = 'GET', body, timeout = 10000 } = {}) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(id);
-    return res;
-  } catch (err) {
-    clearTimeout(id);
-    throw err;
+    const res = await fetch(`${API}${path}`, {
+      method,
+      signal: ctrl.signal,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error(`${method} ${path} failed with ${res.status}`);
+    return res.status === 204 ? null : res.json();
+  } finally {
+    clearTimeout(timer);
   }
 };
 
 const api = {
-  getGames: async (userId) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/games`);
-    return res.ok ? res.json() : [];
-  },
+  health:        ()               => call('/health', { timeout: 1500 }),
+  search:        (q, signal)      => fetch(`${API}/games/search?q=${encodeURIComponent(q)}`, { signal }).then((r) => (r.ok ? r.json() : [])),
+  details:       (igdbId)         => call(`/games/${igdbId}/details`, { timeout: 15000 }),
 
-  addGame: async (userId, data) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/games`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return res.ok ? res.json() : null;
-  },
+  getGames:      ()               => call(`/users/${USER}/games`),
+  addGame:       (data)           => call(`/users/${USER}/games`, { method: 'POST', body: data }),
+  updateGame:    (id, data)       => call(`/users/${USER}/games/${id}`, { method: 'PATCH', body: data }),
+  deleteGame:    (id)             => call(`/users/${USER}/games/${id}`, { method: 'DELETE' }),
+  setGameLists:  (id, ids)        => call(`/users/${USER}/games/${id}/categories`, { method: 'PUT', body: { category_ids: ids } }),
+  fillMeta:      ()               => call(`/users/${USER}/games/fill-meta`, { method: 'POST', timeout: 30000 }),
 
-  deleteGame: async (userId, gameId) => {
-    await fetchWithTimeout(`${getApiUrl()}/users/${userId}/games/${gameId}`, { method: 'DELETE' });
-  },
-
-  updateGameStatus: async (userId, gameId, status) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/games/${gameId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    return res.ok ? res.json() : null;
-  },
-
-  updateGameRating: async (userId, gameId, rating) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/games/${gameId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rating }),
-    });
-    return res.ok ? res.json() : null;
-  },
-
-  getGameCovers: async (gameId) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/game_img/${gameId}`);
-    return res.ok ? res.json() : null;
-  },
-
-  getCategories: async (userId) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/categories`);
-    return res.ok ? res.json() : [];
-  },
-
-  addCategory: async (userId, data) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/categories`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    return res.ok ? res.json() : null;
-  },
-
-  updateCategory: async (userId, catId, label) => {
-    const res = await fetchWithTimeout(`${getApiUrl()}/users/${userId}/categories/${catId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ label }),
-    });
-    return res.ok ? res.json() : null;
-  },
-
-  deleteCategory: async (userId, catId) => {
-    await fetchWithTimeout(`${getApiUrl()}/users/${userId}/categories/${catId}`, { method: 'DELETE' });
-  },
+  getLists:      ()               => call(`/users/${USER}/categories`),
+  addList:       (id, label)      => call(`/users/${USER}/categories`, { method: 'POST', body: { id, label } }),
+  renameList:    (id, label)      => call(`/users/${USER}/categories/${id}`, { method: 'PATCH', body: { label } }),
+  deleteList:    (id)             => call(`/users/${USER}/categories/${id}`, { method: 'DELETE' }),
 };
 
 export default api;
