@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from typing import Optional
+from typing import List, Optional
 import sqlite3
 import sys
 
 from database.db import get_db
 from database.repository import GameRepository, CategoryRepository
+from services.igdb_api import IGDBClient
 
 sys.dont_write_bytecode = True
 
@@ -17,12 +18,18 @@ class AddGameRequest(BaseModel):
     title: str
     genre: Optional[str] = ""
     image_url: Optional[str] = ""
+    art_url: Optional[str] = ""
+    hours: Optional[float] = None
     status: Optional[str] = "to-play"
 
 
 class UpdateGameRequest(BaseModel):
     status: Optional[str] = None
     rating: Optional[int] = None
+
+
+class SetCategoriesRequest(BaseModel):
+    category_ids: List[str]
 
 
 class AddCategoryRequest(BaseModel):
@@ -62,6 +69,34 @@ def update_game(
     if result is None:
         raise HTTPException(status_code=404, detail="Game not found")
     return result
+
+
+@router.put("/users/{user_id}/games/{game_id}/categories")
+def set_game_categories(
+    user_id: int,
+    game_id: int,
+    body: SetCategoriesRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+):
+    result = GameRepository(conn).set_categories(user_id, game_id, body.category_ids)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Game not found")
+    return result
+
+
+@router.post("/users/{user_id}/games/fill-meta")
+def fill_game_meta(user_id: int, conn: sqlite3.Connection = Depends(get_db)):
+    """Fetch time-to-beat and wide art for games saved before those fields existed."""
+    repo = GameRepository(conn)
+    missing = repo.missing_meta(user_id)
+    if not missing:
+        return []
+    meta = IGDBClient()._get_meta([m["igdb_id"] for m in missing])
+    for m in missing:
+        found = meta.get(m["igdb_id"], {})
+        # hours 0 marks "IGDB has no estimate" so the game isn't looked up on every launch
+        repo.update_game(user_id, m["id"], {"hours": found.get("hours") or 0, "art_url": found.get("art_url") or ""})
+    return repo.get_games(user_id)
 
 
 @router.delete("/users/{user_id}/games/{game_id}", status_code=204)
