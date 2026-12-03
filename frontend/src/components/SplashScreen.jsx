@@ -1,25 +1,27 @@
 import { useEffect } from 'react';
-import eye_logo_animated from '../../svg/eye_logo_animated.svg';
+import api from '../api';
+import eyeLogoAnimated from '../../svg/eye_logo_animated.svg';
 
+// Stays up only until the on-device server answers (it used to wait a fixed 4 seconds).
 const SplashScreen = ({ onComplete }) => {
   useEffect(() => {
-    const timer = setTimeout(onComplete, 4000);
-    return () => clearTimeout(timer);
+    let live = true;
+    const started = Date.now();
+    const finish = () => setTimeout(() => live && onComplete(), Math.max(0, 600 - (Date.now() - started)));
+    const poll = async () => {
+      while (live && Date.now() - started < 15000) {
+        try { await api.health(); return finish(); } catch { await new Promise((r) => setTimeout(r, 300)); }
+      }
+      finish(); // give up waiting: the library shows a connection message instead
+    };
+    poll();
+    return () => { live = false; };
   }, [onComplete]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0B0B0C] gt-fadein">
-      <div className="gt-scaleup mb-6">
-        <img src={eye_logo_animated} alt="Logo" className="w-40 h-40" />
-      </div>
-      <h1 className="text-3xl font-bold text-white tracking-tight gt-slideup mb-1" style={{ animationDelay: '0.15s' }}>
-        Absolute
-      </h1>
-      <div className="flex gap-1.5 mt-10" style={{ animationDelay: '0.5s' }}>
-        {[0, 0.15, 0.3].map((d, i) => (
-          <div key={i} className="w-1.5 h-1.5 bg-[#635BFF] rounded-full animate-bounce" style={{ animationDelay: `${d}s` }} />
-        ))}
-      </div>
+    <div className="splash">
+      <img src={eyeLogoAnimated} alt="" />
+      <p>Absolute</p>
     </div>
   );
 };
