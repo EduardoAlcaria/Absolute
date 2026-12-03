@@ -45,6 +45,15 @@ CREATE TABLE IF NOT EXISTS categories (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS game_categories (
+    game_id     INTEGER NOT NULL,
+    category_id TEXT    NOT NULL,
+    user_id     INTEGER NOT NULL,
+    PRIMARY KEY (game_id, category_id),
+    FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id, user_id) REFERENCES categories(id, user_id) ON DELETE CASCADE
+);
+
 INSERT OR IGNORE INTO users (id, username, email)
     VALUES (1, 'Player1', 'player@example.com');
 
@@ -54,11 +63,23 @@ INSERT OR IGNORE INTO categories (id, user_id, label, color, is_default, sort_or
     ('beaten',   1, 'Beaten',  'from-green-500 to-green-600', 1, 2);
 """
 
+# Columns added after the first release. Old databases get them on startup.
+_GAME_COLUMNS = {
+    "started_at": "DATETIME",
+    "beaten_at":  "DATETIME",
+    "hours":      "REAL",             # IGDB main-story time to beat
+    "art_url":    "TEXT NOT NULL DEFAULT ''",  # wide artwork for featured cards
+}
+
 
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.executescript(_SCHEMA)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(games)")}
+    for col, decl in _GAME_COLUMNS.items():
+        if col not in have:
+            conn.execute(f"ALTER TABLE games ADD COLUMN {col} {decl}")
     conn.commit()
     conn.close()
 
