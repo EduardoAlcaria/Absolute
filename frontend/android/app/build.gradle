@@ -20,7 +20,6 @@ android {
         }
         python {
             version "3.11"
-            buildPython "C:/Users/Eduardo Alcaria/AppData/Local/Programs/Python/Python38-32/python.exe"
             pip {
                 install "fastapi==0.115.6"
                 install "uvicorn==0.32.1"
