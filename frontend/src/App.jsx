@@ -10,7 +10,7 @@ import GameSheet from './components/GameSheet';
 import Sheet, { NameSheet } from './components/Sheet';
 import ShareSheet from './components/ShareSheet';
 
-const TABS = [['library', 'Library', LayoutGrid], ['stats', 'Stats', BarChart3], ['lists', 'Lists', Layers]];
+const TABS = [['library', 'Library', LayoutGrid], ['stats', 'Stats', BarChart3], ['lists', 'Collections', Layers]];
 const UNDO_MS = 4500;
 const nowSql = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -129,7 +129,7 @@ const App = () => {
 
   const setGameLists = async (g, ids) => {
     patchLocal(g.id, { category_ids: ids });
-    try { replaceGame(await api.setGameLists(g.id, ids)); } catch { patchLocal(g.id, { category_ids: g.category_ids }); fail('update the list'); }
+    try { replaceGame(await api.setGameLists(g.id, ids)); } catch { patchLocal(g.id, { category_ids: g.category_ids }); fail('update the collection'); }
   };
   const toggleList = (g, listId) => {
     if (!savedOnly(g)) return;
@@ -151,7 +151,7 @@ const App = () => {
 
   /* ---------- list actions ---------- */
   const newList = (gameIds = [], reopen = null) => setSheet({
-    kind: 'name', title: 'New list', button: 'Create list',
+    kind: 'name', title: 'New collection', button: 'Create collection',
     onSave: async (name) => {
       try {
         const l = await api.addList(`l${Date.now().toString(36)}`, name);
@@ -159,16 +159,16 @@ const App = () => {
         addToList(gameIds, l.id);
         setSel(null);
         showToast(gameIds.length ? `Created ${name} with ${plural(gameIds.length, 'game')}` : `Created ${name}`);
-      } catch { fail('create the list'); }
+      } catch { fail('create the collection'); }
     },
     after: reopen,
   });
 
   const renameList = (l) => setSheet({
-    kind: 'name', title: 'Rename list', button: 'Save name', initial: l.label,
+    kind: 'name', title: 'Rename collection', button: 'Save name', initial: l.label,
     onSave: async (name) => {
       setLists((ls) => ls.map((x) => (x.id === l.id ? { ...x, label: name } : x)));
-      try { await api.renameList(l.id, name); } catch { setLists((ls) => ls.map((x) => (x.id === l.id ? l : x))); fail('rename the list'); }
+      try { await api.renameList(l.id, name); } catch { setLists((ls) => ls.map((x) => (x.id === l.id ? l : x))); fail('rename the collection'); }
     },
   });
 
@@ -214,7 +214,7 @@ const App = () => {
       {sel && tab === 'library' && (
         <div className="selbar">
           <span>{sel.size} selected</span>
-          <button className="press" onClick={() => setSheet({ kind: 'pick', ids: [...sel] })}>Add to list</button>
+          <button className="press" onClick={() => setSheet({ kind: 'pick', ids: [...sel] })}>Add to collection</button>
           <button className="press danger" onClick={() => { removeGames([...sel]); setSel(null); }}>Remove</button>
           <button className="icon press" aria-label="Stop selecting" onClick={() => setSel(null)}><X /></button>
         </div>
@@ -263,7 +263,7 @@ const App = () => {
                   {l.label}<span>{plural(games.filter((g) => g.category_ids?.includes(l.id)).length, 'game')}</span>
                 </button>
               ))}
-              <button className="primary press" onClick={() => newList(sheet.ids)}>New list</button>
+              <button className="primary press" onClick={() => newList(sheet.ids)}>New collection</button>
             </>
           )}
         </Sheet>
