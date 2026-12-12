@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Eye, Search, X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import api from '../api';
 import { STATUSES, STATUS } from '../constants';
 import Cover from './Cover';
@@ -103,7 +103,7 @@ const Home = ({ games, counts, onOpen }) => {
         )}
         <div className="duo">
           {next ? (
-            <button className="mint press" onClick={() => onOpen(next)}>
+            <button className="upnext press" onClick={() => onOpen(next)}>
               <span className="k">Up next</span><b>{next.title}</b>
               <span>{shortest ? `Shortest game in your backlog, about ${next.hours} h` : 'Waiting the longest in your backlog'}</span>
             </button>
@@ -168,8 +168,6 @@ const LibraryView = ({ games, ownedIgdb, loadError, filter, onFilter, query, onQ
   return (
     <>
       <header className="top">
-        <p className="hello">{new Date().toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <div className="brand"><Eye strokeWidth={2.6} />Absolute</div>
         <label className="search">
           <Search size={20} />
           <input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
