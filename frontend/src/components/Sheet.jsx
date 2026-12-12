@@ -72,9 +72,9 @@ export const NameSheet = ({ title, button, initial = '', onSave, onClose }) => {
         return (
           <>
             <h2 className="sh-t" style={{ marginBottom: 14 }}>{title}</h2>
-            <input ref={input} className="field" maxLength={40} placeholder="List name" value={name} enterKeyHint="done"
+            <input ref={input} className="field" maxLength={40} placeholder="Collection name" value={name} enterKeyHint="done"
               onChange={(e) => { setName(e.target.value); setError(false); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
-            {error && <p className="err">Give the list a name.</p>}
+            {error && <p className="err">Give the collection a name.</p>}
             <button className="primary press" onClick={save}>{button}</button>
           </>
         );
