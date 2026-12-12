@@ -51,7 +51,7 @@ android {
 }
 
 task copyPythonSources(type: Copy) {
-    from("${rootProject.projectDir}/../../../backend") {
+    from("${rootProject.projectDir}/../../backend") {
         exclude ".venv/**"
         exclude "**/__pycache__/**"
         exclude "*.db"
