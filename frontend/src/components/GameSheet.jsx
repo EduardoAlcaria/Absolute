@@ -57,12 +57,12 @@ const GameSheet = ({ game, inLibrary, lists, onStatus, onRate, onToggleList, onN
                 ))}
               </div>
 
-              <p className="lbl">Lists</p>
+              <p className="lbl">Collections</p>
               <div className="chips wrap">
                 {lists.map((l) => (
                   <button key={l.id} className="chip press" aria-pressed={listIds.includes(l.id)} onClick={() => onToggleList(l.id)}>{l.label}</button>
                 ))}
-                <button className="chip ghost press" onClick={onNewList}>New list</button>
+                <button className="chip ghost press" onClick={onNewList}>New collection</button>
               </div>
             </>
           )}
